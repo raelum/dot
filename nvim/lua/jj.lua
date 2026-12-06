@@ -95,8 +95,24 @@ function M.get_ref_text(buf_id)
   local rel_path = norm_path:sub(#repo_root + 2)
 
   local base = (M.include_staged and M.has_staged_commit()) and "@--" or "@-"
-  local res = vim.system({ "jj", "--no-pager", "--color=never", "file", "show", "-r", base, rel_path }, { text = true }):wait()
-  return res.code == 0 and (res.stdout or "") or ""
+  local res = vim.system({ "jj", "--no-pager", "--color=never", "file", "show", "-r", base, rel_path }, { cwd = repo_root, text = true }):wait()
+  if res.code == 0 then
+    return res.stdout or ""
+  end
+
+  -- Fallback for renamed/moved files: look up pre-rename path in `jj diff --summary`
+  local diff_res = vim.system({ "jj", "--no-pager", "--color=never", "diff", "-r", base .. "..@", "--summary" }, { cwd = repo_root, text = true }):wait()
+  if diff_res.code == 0 then
+    local entries = parse_entries(vim.split(diff_res.stdout or "", "\n", { trimempty = true }), "working", repo_root)
+    for _, item in ipairs(entries) do
+      if item.status == "R" and #item.vcs_paths == 2 and item.vcs_paths[2] == rel_path then
+        local old_res = vim.system({ "jj", "--no-pager", "--color=never", "file", "show", "-r", base, item.vcs_paths[1] }, { cwd = repo_root, text = true }):wait()
+        return old_res.code == 0 and (old_res.stdout or "") or ""
+      end
+    end
+  end
+
+  return ""
 end
 
 -- Refresh gutter diff signs across all active buffers
