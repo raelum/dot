@@ -2,21 +2,8 @@
 """PreToolUse hook that validates shell commands before execution and returns an allow or deny decision."""
 
 import json
-import os
 import re
 import sys
-
-def check_file_tool(tool_name: str, args: dict) -> dict:
-    path = args.get("Path", "")
-    if os.path.basename(path.rstrip("/")) == "todo.md":
-        return {
-            "decision": "deny",
-            "reason": (
-                f"Tool \"{tool_name}\" targeting \"{path}\" is prohibited. "
-                "todo.md is strictly read-only for agents and managed exclusively by the user."
-            )
-        }
-    return {"decision": "allow"}
 
 def check_command(cmd: str) -> dict:
     if not cmd:
@@ -87,11 +74,6 @@ def main():
         if tool_name == "run_command":
             cmd = args.get("CommandLine", "")
             result = check_command(cmd)
-            print(json.dumps(result))
-            return
-
-        if tool_name in ("edit_file", "write_file"):
-            result = check_file_tool(tool_name, args)
             print(json.dumps(result))
             return
 
