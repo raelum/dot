@@ -9,3 +9,6 @@
 
 ## Code
 - Write intuitive code with concise inline comments
+
+## Version Control
+- Never run mutating `jj` commands unless the user explicitly asks for them
