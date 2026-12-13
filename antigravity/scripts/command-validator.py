@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook that validates shell commands before execution and returns an allow, force_ask, or deny decision."""
+"""PreToolUse hook that validates shell commands before execution and returns an allow or deny decision."""
 
 import json
 import re
@@ -24,30 +24,6 @@ def check_command(cmd: str) -> dict:
             return {
                 "decision": "deny",
                 "reason": "Prefer using Jujutsu (jj) for all version control."
-            }
-
-    # Require user confirmation for mutating Jujutsu (jj) subcommands
-    for match in re.finditer(r"(?:^|[;&|]\s*)jj(?:\s+(.*?))?(?=[;&|]|$)", cmd):
-        args_str = (match.group(1) or "").strip()
-        if not args_str:
-            continue
-
-        allowed_patterns = [
-            r"^(?:help\b|-h\b|--help\b|version\b|--version\b)",
-            r"^(?:status\b|st\b)",
-            r"^diff\b",
-            r"^log\b",
-            r"^show\b",
-            r"^file\s+(?:show|list)\b",
-            r"^root\b",
-            r"^config\s+(?:get|list)\b",
-            r"^git\s+(?:init|root)\b",
-        ]
-
-        if not any(re.search(pat, args_str) for pat in allowed_patterns):
-            return {
-                "decision": "force_ask",
-                "reason": f"Mutating Jujutsu command \"jj {args_str}\" requires explicit user confirmation."
             }
 
     return {"decision": "allow"}
