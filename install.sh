@@ -111,7 +111,7 @@ if command -v npm >/dev/null 2>&1 && ! command -v chrome-devtools-mcp >/dev/null
 fi
 
 # ==============================================================================
-# Hush Credential Vault & Surrogate Proxy (installed RO inside $PREFIX/lib/hush)
+# Hush Credential Vault & Surrogate Proxy (installed into $PREFIX/lib/hush)
 # ==============================================================================
 HUSH_SRC="$HOME/code/hush"
 HUSH_INSTALL_DIR="${PREFIX:-/data/data/com.termux/files/usr}/lib/hush"

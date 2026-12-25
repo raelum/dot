@@ -1,18 +1,6 @@
 # Jellyfin requires dotnet
 export DOTNET_ROOT="/data/data/com.termux/files/usr/lib/dotnet"
 
-# Run Antigravity inside the Landlock kernel jail backed by hush serve (use `command agy` to bypass)
-agy() {
-    if [ "${HUSH_JAILED:-}" = "1" ]; then
-        command agy "$@"
-    elif command -v hush >/dev/null 2>&1; then
-        hush jail -- agy "$@"
-    else
-        echo "[!] hush not found; running agy unjailed" >&2
-        command agy "$@"
-    fi
-}
-
 # Print url to local jellyfin server
 jellyfin-url() {
     local ip

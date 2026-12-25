@@ -14,8 +14,9 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    ```bash
    hush unlock <id> --host "<url-or-host>" --json
    ```
-   - Prompts the user via Android fingerprint/passphrase (outside the Landlock jail) and, on first use for a new host, asks them to approve (`allow-once` / `trust-always` / `deny`).
+   - Prompts the user via Android authentication and, on first use for a new host, asks them to approve (`allow-once` / `trust-always` / `deny`).
    - Returns surrogates for secret fields (`surrogates`) — never real passwords, card numbers, or CVVs.
+   - If `hush unlock` fails, is cancelled/denied, or times out (e.g. phone locked or user away), stop immediately and ask the user — never retry in a loop.
    - If you don't know the entry `<id>`, ask the user which `hush` entry name to unlock (do not run `hush get`).
 3. **Fill and submit** the returned surrogates into the page form via `chrome-devtools` tools. The proxy transparently swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
 4. **Verify via audit log:**
