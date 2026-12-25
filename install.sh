@@ -47,6 +47,7 @@ command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || t
 link_config "$DOTFILES_DIR/antigravity/AGENTS.md" "$HOME/.gemini/config/AGENTS.md"
 link_config "$DOTFILES_DIR/antigravity/skills" "$HOME/.gemini/config/skills"
 link_config "$DOTFILES_DIR/antigravity/hooks.json" "$HOME/.gemini/config/hooks.json"
+link_config "$DOTFILES_DIR/antigravity/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
 link_config "$DOTFILES_DIR/antigravity/scripts" "$HOME/.gemini/config/scripts"
 
 # 6. Global CLI Utilities
@@ -94,6 +95,19 @@ nvim --headless "+Lazy! restore" +qa
 if [ -f "$DOTFILES_DIR/antigravity/skills/requirements.txt" ] && command -v pip >/dev/null 2>&1; then
     echo "==> Installing Python dependencies for agent skills..."
     pip install -q -r "$DOTFILES_DIR/antigravity/skills/requirements.txt" || echo "    Warning: Some Python dependencies failed to install."
+fi
+
+# ==============================================================================
+# Headless Browser MCP (Termux Chromium + chrome-devtools-mcp)
+# ==============================================================================
+if command -v pkg >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
+    echo "==> Installing Termux Chromium for headless browser MCP..."
+    pkg install -y x11-repo && pkg install -y chromium
+fi
+
+if command -v npm >/dev/null 2>&1 && ! command -v chrome-devtools-mcp >/dev/null 2>&1; then
+    echo "==> Installing chrome-devtools-mcp globally..."
+    npm install -g chrome-devtools-mcp
 fi
 
 echo "==> All dotfiles installed successfully!"
