@@ -5,7 +5,7 @@ description: Securely log into websites and fill credit cards in headless Chrome
 
 # Hush Surrogate Login & Checkout Workflow
 
-Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` to obtain short-lived, format-preserving surrogates that the local `hush` TLS proxy swaps on the wire for approved hosts only.
+Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` to request short-lived, format-preserving surrogates from the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps them on the wire for approved hosts only.
 
 ## Workflow
 
@@ -14,11 +14,11 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    ```bash
    hush unlock <id> --host "<url-or-host>" --json
    ```
-   - Prompts the user via Android authentication and, on first use for a new host, asks them to approve (`allow-once` / `trust-always` / `deny`).
+   - Prompts the user in the `hush` Android app via fingerprint or device PIN and, on first use for a new host, asks them to approve (`Allow once` / `Trust always` / `Deny`).
    - Returns surrogates for secret fields (`surrogates`) — never real passwords, card numbers, or CVVs.
-   - If `hush unlock` fails, is cancelled/denied, or times out (e.g. phone locked or user away), stop immediately and ask the user — never retry in a loop.
-   - If you don't know the entry `<id>`, ask the user which `hush` entry name to unlock (do not run `hush get`).
-3. **Fill and submit** the returned surrogates into the page form via `chrome-devtools` tools. The proxy transparently swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
+   - If `hush unlock` fails (not paired, app service stopped, cancelled/denied, or timed out because the phone is locked/user is away), stop immediately and ask the user — never retry in a loop.
+   - If you don't know the entry `<id>`, ask the user which `hush` entry name to unlock.
+3. **Fill and submit** the returned surrogates into the page form via `chrome-devtools` tools. The `hush` Android app's TLS proxy swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
 4. **Verify via audit log:**
    ```bash
    hush status

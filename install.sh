@@ -111,7 +111,7 @@ if command -v npm >/dev/null 2>&1 && ! command -v chrome-devtools-mcp >/dev/null
 fi
 
 # ==============================================================================
-# Hush Credential Vault & Surrogate Proxy (installed into $PREFIX/lib/hush)
+# Hush Termux Client & Android APK Vault/Proxy
 # ==============================================================================
 HUSH_SRC="$HOME/code/hush"
 HUSH_INSTALL_DIR="${PREFIX:-/data/data/com.termux/files/usr}/lib/hush"
@@ -121,35 +121,32 @@ if [ ! -d "$HUSH_SRC" ] && command -v git >/dev/null 2>&1; then
     git clone https://github.com/raelum/hush.git "$HUSH_SRC" || echo "    Warning: Failed to clone hush."
 fi
 
-if [ -f "$HUSH_SRC/scripts/build-native.sh" ]; then
-    if command -v pkg >/dev/null 2>&1 && ! command -v "${CC:-clang}" >/dev/null 2>&1; then
-        echo "==> Installing clang for hush native helpers..."
-        pkg install -y clang
+if [ -f "$HUSH_SRC/bin/hush" ]; then
+    echo "==> Installing hush CLI into $HUSH_INSTALL_DIR..."
+    HUSH_STAGE="${HUSH_INSTALL_DIR}.stage.$$"
+    HUSH_OLD="${HUSH_INSTALL_DIR}.old.$$"
+    rm -rf "$HUSH_STAGE" "$HUSH_OLD"
+    mkdir -p "$HUSH_STAGE"
+    cp "$HUSH_SRC/package.json" "$HUSH_STAGE/"
+    cp -r "$HUSH_SRC/bin" "$HUSH_SRC/src" "$HUSH_STAGE/"
+    chmod +x "$HUSH_STAGE/bin/hush"
+    if [ -e "$HUSH_INSTALL_DIR" ] || [ -L "$HUSH_INSTALL_DIR" ]; then
+        mv "$HUSH_INSTALL_DIR" "$HUSH_OLD"
     fi
-    if command -v "${CC:-clang}" >/dev/null 2>&1; then
-        echo "==> Building and installing hush into $HUSH_INSTALL_DIR..."
-        "$HUSH_SRC/scripts/build-native.sh"
-        HUSH_STAGE="${HUSH_INSTALL_DIR}.stage.$$"
-        HUSH_OLD="${HUSH_INSTALL_DIR}.old.$$"
-        rm -rf "$HUSH_STAGE" "$HUSH_OLD"
-        mkdir -p "$HUSH_STAGE/native"
-        cp "$HUSH_SRC/package.json" "$HUSH_STAGE/"
-        cp -r "$HUSH_SRC/bin" "$HUSH_SRC/src" "$HUSH_STAGE/"
-        cp -r "$HUSH_SRC/native/build" "$HUSH_STAGE/native/"
-        chmod +x "$HUSH_STAGE/bin/hush"
-        if [ -e "$HUSH_INSTALL_DIR" ]; then
-            mv "$HUSH_INSTALL_DIR" "$HUSH_OLD"
-        fi
-        if mv "$HUSH_STAGE" "$HUSH_INSTALL_DIR"; then
-            rm -rf "$HUSH_OLD"
-        else
-            [ -e "$HUSH_OLD" ] && mv "$HUSH_OLD" "$HUSH_INSTALL_DIR" || true
-            rm -rf "$HUSH_STAGE"
-            exit 1
-        fi
-        link_config "$HUSH_INSTALL_DIR/bin/hush" "${PREFIX:-/data/data/com.termux/files/usr}/bin/hush"
+    if mv "$HUSH_STAGE" "$HUSH_INSTALL_DIR"; then
+        rm -rf "$HUSH_OLD"
     else
-        echo "    Warning: ${CC:-clang} not found; skipping hush native install."
+        [ -e "$HUSH_OLD" ] && mv "$HUSH_OLD" "$HUSH_INSTALL_DIR" || true
+        rm -rf "$HUSH_STAGE"
+        exit 1
+    fi
+    link_config "$HUSH_INSTALL_DIR/bin/hush" "${PREFIX:-/data/data/com.termux/files/usr}/bin/hush"
+
+    if [ -x "$HUSH_SRC/scripts/build-apk.sh" ] \
+        && [ -f "${ANDROID_JAR:-$HOME/android-sdk/platforms/android-34/android.jar}" ] \
+        && command -v rish >/dev/null 2>&1; then
+        echo "==> Building and installing hush Android APK..."
+        "$HUSH_SRC/scripts/build-apk.sh" --install || echo "    Warning: APK build/install skipped."
     fi
 fi
 
