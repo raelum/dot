@@ -98,11 +98,16 @@ if [ -f "$DOTFILES_DIR/antigravity/skills/requirements.txt" ] && command -v pip 
 fi
 
 # ==============================================================================
-# Headless Browser (Termux Chromium for `hush web`)
+# Headed Browser (Termux Chromium + Xvfb for `hush web`)
 # ==============================================================================
-if command -v pkg >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
-    echo "==> Installing Termux Chromium for hush web..."
-    pkg install -y x11-repo && pkg install -y chromium
+if command -v pkg >/dev/null 2>&1; then
+    HUSH_X11_PKGS=()
+    command -v chromium-browser >/dev/null 2>&1 || HUSH_X11_PKGS+=(chromium)
+    command -v Xvfb >/dev/null 2>&1 || HUSH_X11_PKGS+=(xorg-server-xvfb)
+    if [ ${#HUSH_X11_PKGS[@]} -gt 0 ]; then
+        echo "==> Installing ${HUSH_X11_PKGS[*]} for hush web..."
+        pkg install -y x11-repo && pkg install -y "${HUSH_X11_PKGS[@]}"
+    fi
 fi
 
 # ==============================================================================

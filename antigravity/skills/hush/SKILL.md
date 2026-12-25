@@ -1,15 +1,15 @@
 ---
 name: hush
-description: Securely log into websites and fill credit cards in headless Chrome using hush surrogates without ever seeing real passwords or card numbers. Use whenever a browser task requires authentication or payment details.
+description: Securely log into websites and fill credit cards in Chrome using hush surrogates without ever seeing real passwords or card numbers. Use whenever a browser task requires authentication or payment details.
 ---
 
 # Hush Surrogate Login & Checkout Workflow
 
-Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` (`hush web` + `hush unlock`) so headless Chromium routes through the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps short-lived surrogates on the wire for approved hosts only.
+Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` (`hush web` + `hush unlock`) so headed Chromium (running under `Xvfb`) routes through the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps short-lived surrogates on the wire for approved hosts only.
 
 ## Workflow
 
-1. **Open the page and inspect forms** via `hush web` (no MCP needed):
+1. **Open the page and inspect forms** via `hush web`:
    ```bash
    hush web open "<url>"
    hush web snap
@@ -31,7 +31,13 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    ```
    - Use `hush web eval "<js>"` to extract structured data (e.g. billing tables) or `hush web shot` if visual inspection is needed.
    - The `hush` Android app's TLS proxy transparently swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
-4. **Verify via audit log:**
+4. **Human-in-the-loop takeover (CAPTCHAs / 2FA / human checks):**
+   - Never try to solve or bypass a CAPTCHA or anti-bot gate. Instead, hand the live browser viewport directly to the user:
+     ```bash
+     hush web takeover
+     ```
+   - Opens an interactive live stream of the active browser tab in the user's normal Android browser; once they complete the check and tap **Done**, continue with `hush web snap` using the same session cookies.
+5. **Verify via audit log:**
    ```bash
    hush status
    ```
@@ -40,9 +46,9 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
      ```bash
      termux-open-url "<checkout-url>"
      ```
-5. **Clean up when done:**
+6. **Clean up when done:**
    ```bash
    hush revoke <id>
    hush web close
    ```
-   - Headless Chrome also auto-closes after 10 minutes of inactivity if not closed explicitly.
+   - Chromium + `Xvfb` also auto-close after 10 minutes of inactivity if not closed explicitly.
