@@ -98,16 +98,11 @@ if [ -f "$DOTFILES_DIR/antigravity/skills/requirements.txt" ] && command -v pip 
 fi
 
 # ==============================================================================
-# Headless Browser MCP (Termux Chromium + chrome-devtools-mcp)
+# Headless Browser (Termux Chromium for `hush web`)
 # ==============================================================================
 if command -v pkg >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
-    echo "==> Installing Termux Chromium for headless browser MCP..."
+    echo "==> Installing Termux Chromium for hush web..."
     pkg install -y x11-repo && pkg install -y chromium
-fi
-
-if command -v npm >/dev/null 2>&1 && ! command -v chrome-devtools-mcp >/dev/null 2>&1; then
-    echo "==> Installing chrome-devtools-mcp globally..."
-    npm install -g chrome-devtools-mcp
 fi
 
 # ==============================================================================

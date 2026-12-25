@@ -5,11 +5,16 @@ description: Securely log into websites and fill credit cards in headless Chrome
 
 # Hush Surrogate Login & Checkout Workflow
 
-Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` to request short-lived, format-preserving surrogates from the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps them on the wire for approved hosts only.
+Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` (`hush web` + `hush unlock`) so headless Chromium routes through the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps short-lived surrogates on the wire for approved hosts only.
 
 ## Workflow
 
-1. **Navigate first** using `chrome-devtools` MCP tools to confirm the exact login/checkout URL (and any third-party payment API host such as `api.stripe.com`).
+1. **Open the page and inspect forms** via `hush web` (no MCP needed):
+   ```bash
+   hush web open "<url>"
+   hush web snap
+   ```
+   - Confirm the exact login/checkout URL (and any third-party payment API host such as `api.stripe.com`).
 2. **Unlock surrogates:**
    ```bash
    hush unlock <id> --host "<url-or-host>" --json
@@ -18,7 +23,14 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    - Returns surrogates for secret fields (`surrogates`) — never real passwords, card numbers, or CVVs.
    - If `hush unlock` fails (not paired, app service stopped, cancelled/denied, or timed out because the phone is locked/user is away), stop immediately and ask the user — never retry in a loop.
    - If you don't know the entry `<id>`, ask the user which `hush` entry name to unlock.
-3. **Fill and submit** the returned surrogates into the page form via `chrome-devtools` tools. The `hush` Android app's TLS proxy swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
+3. **Fill and submit** the returned surrogates using `hush web`:
+   ```bash
+   hush web fill "<selector>" "<value>"
+   hush web click "<submit-selector>"
+   hush web snap
+   ```
+   - Use `hush web eval "<js>"` to extract structured data (e.g. billing tables) or `hush web shot` if visual inspection is needed.
+   - The `hush` Android app's TLS proxy transparently swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
 4. **Verify via audit log:**
    ```bash
    hush status
@@ -28,7 +40,9 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
      ```bash
      termux-open-url "<checkout-url>"
      ```
-5. **Revoke early** when done:
+5. **Clean up when done:**
    ```bash
    hush revoke <id>
+   hush web close
    ```
+   - Headless Chrome also auto-closes after 10 minutes of inactivity if not closed explicitly.

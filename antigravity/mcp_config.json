@@ -1,11 +1,3 @@
 {
-  "mcpServers": {
-    "chrome-devtools": {
-      "command": "node",
-      "args": [
-        "/data/data/com.termux/files/usr/lib/hush/bin/hush",
-        "mcp"
-      ]
-    }
-  }
+  "mcpServers": {}
 }
