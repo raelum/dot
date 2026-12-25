@@ -1,0 +1,33 @@
+---
+name: hush
+description: Securely log into websites and fill credit cards in headless Chrome using hush surrogates without ever seeing real passwords or card numbers. Use whenever a browser task requires authentication or payment details.
+---
+
+# Hush Surrogate Login & Checkout Workflow
+
+Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` to obtain short-lived, format-preserving surrogates that the local `hush` TLS proxy swaps on the wire for approved hosts only.
+
+## Workflow
+
+1. **Navigate first** using `chrome-devtools` MCP tools to confirm the exact login/checkout URL (and any third-party payment API host such as `api.stripe.com`).
+2. **Unlock surrogates:**
+   ```bash
+   hush unlock <id> --host "<url-or-host>" --json
+   ```
+   - Prompts the user via Android fingerprint/passphrase (outside the Landlock jail) and, on first use for a new host, asks them to approve (`allow-once` / `trust-always` / `deny`).
+   - Returns surrogates for secret fields (`surrogates`) — never real passwords, card numbers, or CVVs.
+   - If you don't know the entry `<id>`, ask the user which `hush` entry name to unlock (do not run `hush get`).
+3. **Fill and submit** the returned surrogates into the page form via `chrome-devtools` tools. The proxy transparently swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
+4. **Verify via audit log:**
+   ```bash
+   hush status
+   ```
+   - Confirm `[swap]` occurred on the target host.
+   - If `[cse-detected]` appears (the site encrypts card fields in client-side JS so the proxy cannot swap them), hand off the checkout URL to the user's Android browser:
+     ```bash
+     termux-open-url "<checkout-url>"
+     ```
+5. **Revoke early** when done:
+   ```bash
+   hush revoke <id>
+   ```

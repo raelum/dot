@@ -3,13 +3,8 @@
     "chrome-devtools": {
       "command": "node",
       "args": [
-        "/data/data/com.termux/files/usr/bin/chrome-devtools-mcp",
-        "--headless",
-        "--executablePath",
-        "/data/data/com.termux/files/usr/bin/chromium-browser",
-        "--chromeArg=--no-sandbox",
-        "--chromeArg=--disable-dev-shm-usage",
-        "--no-usage-statistics"
+        "/data/data/com.termux/files/usr/lib/hush/bin/hush",
+        "mcp"
       ]
     }
   }
