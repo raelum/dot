@@ -125,24 +125,27 @@ if command -v npm >/dev/null 2>&1; then
 fi
 
 # ==============================================================================
-# Headed Browser (Termux Chromium + Xvfb + Playwright for `hush web`)
+# Headed Browser (Termux Chromium + Termux:X11 + Openbox + Playwright for `hush web`)
 # ==============================================================================
 if command -v pkg >/dev/null 2>&1; then
     HUSH_X11_PKGS=()
     command -v chromium-browser >/dev/null 2>&1 || HUSH_X11_PKGS+=(chromium)
+    command -v termux-x11 >/dev/null 2>&1 || HUSH_X11_PKGS+=(termux-x11-nightly)
     command -v Xvfb >/dev/null 2>&1 || HUSH_X11_PKGS+=(xorg-server-xvfb)
-    NEED_PW=0
-    [ ! -f "${PREFIX:-/data/data/com.termux/files/usr}/lib/node_modules/playwright-core/index.mjs" ] && NEED_PW=1
-    if [ ${#HUSH_X11_PKGS[@]} -gt 0 ] || [ "$NEED_PW" -eq 1 ]; then
+    HUSH_NO_REC_PKGS=()
+    command -v openbox >/dev/null 2>&1 || HUSH_NO_REC_PKGS+=(openbox)
+    [ -f "${PREFIX:-/data/data/com.termux/files/usr}/lib/node_modules/playwright-core/index.mjs" ] || HUSH_NO_REC_PKGS+=(playwright)
+    if [ ${#HUSH_X11_PKGS[@]} -gt 0 ] || [ ${#HUSH_NO_REC_PKGS[@]} -gt 0 ]; then
         pkg install -y x11-repo
+        apt-get update -y
     fi
     if [ ${#HUSH_X11_PKGS[@]} -gt 0 ]; then
         echo "==> Installing ${HUSH_X11_PKGS[*]} for hush web..."
         pkg install -y "${HUSH_X11_PKGS[@]}"
     fi
-    if [ "$NEED_PW" -eq 1 ]; then
-        echo "==> Installing playwright (without firefox recommends) for hush web..."
-        apt-get install -y --no-install-recommends playwright
+    if [ ${#HUSH_NO_REC_PKGS[@]} -gt 0 ]; then
+        echo "==> Installing ${HUSH_NO_REC_PKGS[*]} (no recommends) for hush web..."
+        apt-get install -y --no-install-recommends "${HUSH_NO_REC_PKGS[@]}"
     fi
 fi
 
