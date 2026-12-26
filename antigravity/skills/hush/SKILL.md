@@ -5,17 +5,11 @@ description: Securely log into websites and fill credit cards in Chrome using hu
 
 # Hush Surrogate Login & Checkout Workflow
 
-Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` (`hush web` + `hush unlock`) so headed Chromium (running under `Xvfb`) routes through the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps short-lived surrogates on the wire for approved hosts only.
+Never ask the user to paste real passwords or credit card numbers into chat. Always use `hush` (`hush web` + `hush unlock`) so headed Chromium (running under `Xvfb` with a persistent profile) routes through the `hush` Android app (`com.hush.vault`), whose isolated TLS proxy swaps short-lived surrogates on the wire for approved hosts only.
 
 ## Workflow
 
-1. **Open the page and inspect forms** via `hush web`:
-   ```bash
-   hush web open "<url>"
-   hush web snap
-   ```
-   - Confirm the exact login/checkout URL (and any third-party payment API host such as `api.stripe.com`).
-2. **Unlock surrogates:**
+1. **Unlock first when the target host is already known** (keeps `GET` and `POST` on one consistent proxy connection and avoids pre-unlock keep-alive socket reuse; if the exact host is unknown, open the page first to inspect it, then unlock and run `hush web close && hush web open "<url>"` so Chrome opens a fresh proxied connection while keeping profile cookies):
    ```bash
    hush unlock <id> --host "<url-or-host>" --json
    ```
@@ -23,6 +17,11 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    - Returns surrogates for secret fields (`surrogates`) — never real passwords, card numbers, or CVVs.
    - If `hush unlock` fails (not paired, app service stopped, cancelled/denied, or timed out because the phone is locked/user is away), stop immediately and ask the user — never retry in a loop.
    - If you don't know the entry `<id>`, ask the user which `hush` entry name to unlock.
+2. **Open the page and inspect forms** via `hush web`:
+   ```bash
+   hush web open "<url>"
+   hush web snap
+   ```
 3. **Fill and submit** the returned surrogates using `hush web`:
    ```bash
    hush web fill "<selector>" "<value>"
@@ -31,12 +30,12 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    ```
    - Use `hush web eval "<js>"` to extract structured data (e.g. billing tables) or `hush web shot` if visual inspection is needed.
    - The `hush` Android app's TLS proxy transparently swaps surrogates -> real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
-4. **Human-in-the-loop takeover (CAPTCHAs / 2FA / human checks):**
-   - Never try to solve or bypass a CAPTCHA or anti-bot gate. Instead, hand the live browser viewport directly to the user:
+4. **Human-in-the-loop takeover (CAPTCHAs / 2FA / "Remember this device"):**
+   - Never try to solve or bypass a CAPTCHA or anti-bot gate. Hand the live browser viewport directly to the user:
      ```bash
      hush web takeover
      ```
-   - Opens an interactive live stream of the active browser tab in the user's normal Android browser; once they complete the check and tap **Done**, continue with `hush web snap` using the same session cookies.
+   - Opens an interactive live stream of the active browser tab in the user's normal Android browser; once they complete the check and tap **Done**, continue with `hush web snap`. Cookies persist in `~/.config/hush/chrome-profile` across future sessions.
 5. **Verify via audit log:**
    ```bash
    hush status
@@ -51,4 +50,4 @@ Never ask the user to paste real passwords or credit card numbers into chat. Alw
    hush revoke <id>
    hush web close
    ```
-   - Chromium + `Xvfb` also auto-close after 10 minutes of inactivity if not closed explicitly.
+   - Chromium + `Xvfb` also auto-close after 10 minutes of inactivity. Use `hush web reset` if you ever want to wipe saved browser cookies/profile.
