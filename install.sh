@@ -44,13 +44,21 @@ link_config "$DOTFILES_DIR/termux/termux.properties" "$HOME/.termux/termux.prope
 command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || true
 
 # 5. Antigravity Configuration & Skills
-link_config "$DOTFILES_DIR/antigravity/AGENTS.md" "$HOME/.gemini/config/AGENTS.md"
-link_config "$DOTFILES_DIR/antigravity/skills" "$HOME/.gemini/config/skills"
+link_config "$DOTFILES_DIR/agents/AGENTS.md" "$HOME/.gemini/config/AGENTS.md"
+link_config "$DOTFILES_DIR/agents/skills" "$HOME/.gemini/config/skills"
+link_config "$DOTFILES_DIR/agents/scripts" "$HOME/.gemini/config/scripts"
 link_config "$DOTFILES_DIR/antigravity/hooks.json" "$HOME/.gemini/config/hooks.json"
-link_config "$DOTFILES_DIR/antigravity/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
-link_config "$DOTFILES_DIR/antigravity/scripts" "$HOME/.gemini/config/scripts"
+# Clean up dangling symlink left after removing mcp_config.json
+if [ -L "$HOME/.gemini/config/mcp_config.json" ] && [ ! -e "$HOME/.gemini/config/mcp_config.json" ]; then
+    rm -f "$HOME/.gemini/config/mcp_config.json"
+fi
 
-# 6. Global CLI Utilities
+# 6. Pi Configuration & Skills
+link_config "$DOTFILES_DIR/agents/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+link_config "$DOTFILES_DIR/agents/skills" "$HOME/.pi/agent/skills"
+link_config "$DOTFILES_DIR/pi/extensions/command-validator.ts" "$HOME/.pi/agent/extensions/command-validator.ts"
+
+# 7. Global CLI Utilities
 link_config "$DOTFILES_DIR/bin/prep" "${PREFIX:-/data/data/com.termux/files/usr}/bin/prep"
 
 # ==============================================================================
@@ -92,9 +100,22 @@ nvim --headless "+Lazy! restore" +qa
 # ==============================================================================
 # Agent Skills Dependencies
 # ==============================================================================
-if [ -f "$DOTFILES_DIR/antigravity/skills/requirements.txt" ] && command -v pip >/dev/null 2>&1; then
+if [ -f "$DOTFILES_DIR/agents/skills/requirements.txt" ] && command -v pip >/dev/null 2>&1; then
     echo "==> Installing Python dependencies for agent skills..."
-    pip install -q -r "$DOTFILES_DIR/antigravity/skills/requirements.txt" || echo "    Warning: Some Python dependencies failed to install."
+    pip install -q -r "$DOTFILES_DIR/agents/skills/requirements.txt" || echo "    Warning: Some Python dependencies failed to install."
+fi
+
+# ==============================================================================
+# Pi Coding Agent
+# ==============================================================================
+if command -v npm >/dev/null 2>&1; then
+    if ! command -v pi >/dev/null 2>&1; then
+        echo "==> Installing @earendil-works/pi-coding-agent..."
+        npm install -g --ignore-scripts @earendil-works/pi-coding-agent || echo "    Warning: Failed to install pi-coding-agent."
+    fi
+    if command -v pi >/dev/null 2>&1 && command -v termux-fix-shebang >/dev/null 2>&1; then
+        termux-fix-shebang "$(command -v pi)" 2>/dev/null || true
+    fi
 fi
 
 # ==============================================================================
