@@ -57,6 +57,12 @@ fi
 link_config "$DOTFILES_DIR/agents/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
 link_config "$DOTFILES_DIR/agents/skills" "$HOME/.pi/agent/skills"
 link_config "$DOTFILES_DIR/pi/extensions/command-validator.ts" "$HOME/.pi/agent/extensions/command-validator.ts"
+link_config "$DOTFILES_DIR/pi/extensions/collapsed-tools.ts" "$HOME/.pi/agent/extensions/collapsed-tools.ts"
+# Seed default Pi settings on fresh installs without clobbering runtime changes
+if [ ! -e "$HOME/.pi/agent/settings.json" ] && [ ! -L "$HOME/.pi/agent/settings.json" ]; then
+    mkdir -p "$HOME/.pi/agent"
+    printf '{\n  "hideThinkingBlock": true\n}\n' > "$HOME/.pi/agent/settings.json"
+fi
 
 # 7. Global CLI Utilities
 link_config "$DOTFILES_DIR/bin/prep" "${PREFIX:-/data/data/com.termux/files/usr}/bin/prep"
