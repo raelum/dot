@@ -98,15 +98,24 @@ if [ -f "$DOTFILES_DIR/antigravity/skills/requirements.txt" ] && command -v pip 
 fi
 
 # ==============================================================================
-# Headed Browser (Termux Chromium + Xvfb for `hush web`)
+# Headed Browser (Termux Chromium + Xvfb + Playwright for `hush web`)
 # ==============================================================================
 if command -v pkg >/dev/null 2>&1; then
     HUSH_X11_PKGS=()
     command -v chromium-browser >/dev/null 2>&1 || HUSH_X11_PKGS+=(chromium)
     command -v Xvfb >/dev/null 2>&1 || HUSH_X11_PKGS+=(xorg-server-xvfb)
+    NEED_PW=0
+    [ ! -f "${PREFIX:-/data/data/com.termux/files/usr}/lib/node_modules/playwright-core/index.mjs" ] && NEED_PW=1
+    if [ ${#HUSH_X11_PKGS[@]} -gt 0 ] || [ "$NEED_PW" -eq 1 ]; then
+        pkg install -y x11-repo
+    fi
     if [ ${#HUSH_X11_PKGS[@]} -gt 0 ]; then
         echo "==> Installing ${HUSH_X11_PKGS[*]} for hush web..."
-        pkg install -y x11-repo && pkg install -y "${HUSH_X11_PKGS[@]}"
+        pkg install -y "${HUSH_X11_PKGS[@]}"
+    fi
+    if [ "$NEED_PW" -eq 1 ]; then
+        echo "==> Installing playwright (without firefox recommends) for hush web..."
+        apt-get install -y --no-install-recommends playwright
     fi
 fi
 
