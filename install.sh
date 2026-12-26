@@ -147,6 +147,11 @@ if command -v pkg >/dev/null 2>&1; then
         echo "==> Installing ${HUSH_NO_REC_PKGS[*]} (no recommends) for hush web..."
         apt-get install -y --no-install-recommends "${HUSH_NO_REC_PKGS[@]}"
     fi
+    if [ "$(uname -m)" = "aarch64" ] \
+        && [ ! -f "${PREFIX:-/data/data/com.termux/files/usr}/share/vulkan/icd.d/wrapper_icd.aarch64.json" ]; then
+        echo "==> Installing pipetto-crypto-vulkan-icd-wrapper for hardware WebGL..."
+        pkg install -y pipetto-crypto-vulkan-icd-wrapper || echo "    Warning: Vulkan ICD wrapper install skipped."
+    fi
 fi
 
 # ==============================================================================
