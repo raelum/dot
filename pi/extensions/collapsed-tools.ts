@@ -114,6 +114,8 @@ function isBox(comp: Component): boolean {
 
 export default function (pi: ExtensionAPI) {
   pi.registerToolRenderer((toolName, next) => {
+    // Preserve pi-subagents' own compact live-progress renderer
+    if (toolName === "subagent" || toolName.startsWith("subagent_")) return next();
     const base = next();
     const baseSelfShell = base?.renderShell === "self" || toolName === "edit";
 

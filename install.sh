@@ -56,6 +56,7 @@ fi
 # 6. Pi Configuration & Skills
 link_config "$DOTFILES_DIR/agents/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
 link_config "$DOTFILES_DIR/agents/skills" "$HOME/.pi/agent/skills"
+link_config "$DOTFILES_DIR/pi/APPEND_SYSTEM.md" "$HOME/.pi/agent/APPEND_SYSTEM.md"
 link_config "$DOTFILES_DIR/pi/extensions/command-validator.ts" "$HOME/.pi/agent/extensions/command-validator.ts"
 link_config "$DOTFILES_DIR/pi/extensions/collapsed-tools.ts" "$HOME/.pi/agent/extensions/collapsed-tools.ts"
 # Seed default Pi settings on fresh installs without clobbering runtime changes
@@ -121,6 +122,10 @@ if command -v npm >/dev/null 2>&1; then
     fi
     if command -v pi >/dev/null 2>&1 && command -v termux-fix-shebang >/dev/null 2>&1; then
         termux-fix-shebang "$(command -v pi)" 2>/dev/null || true
+    fi
+    if command -v pi >/dev/null 2>&1 && ! pi list --no-approve 2>/dev/null | grep -Eq '^[[:space:]]+npm:pi-subagents([@[:space:]]|$)'; then
+        echo "==> Installing pi-subagents..."
+        pi install npm:pi-subagents || echo "    Warning: Failed to install pi-subagents."
     fi
 fi
 
