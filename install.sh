@@ -67,6 +67,7 @@ fi
 
 # 7. Global CLI Utilities
 link_config "$DOTFILES_DIR/bin/prep" "${PREFIX:-/data/data/com.termux/files/usr}/bin/prep"
+link_config "$DOTFILES_DIR/bin/clip" "${PREFIX:-/data/data/com.termux/files/usr}/bin/clip"
 
 # ==============================================================================
 # Tmux Plugins
@@ -135,16 +136,14 @@ if command -v npm >/dev/null 2>&1; then
 fi
 
 # ==============================================================================
-# Headed Browser (Termux Chromium + Termux:X11 + Openbox + Playwright for `hush web`)
+# Headed Browser (Termux Chromium + Termux:X11 + Openbox for `hush web`)
 # ==============================================================================
 if command -v pkg >/dev/null 2>&1; then
     HUSH_X11_PKGS=()
     command -v chromium-browser >/dev/null 2>&1 || HUSH_X11_PKGS+=(chromium)
     command -v termux-x11 >/dev/null 2>&1 || HUSH_X11_PKGS+=(termux-x11-nightly)
-    command -v Xvfb >/dev/null 2>&1 || HUSH_X11_PKGS+=(xorg-server-xvfb)
     HUSH_NO_REC_PKGS=()
     command -v openbox >/dev/null 2>&1 || HUSH_NO_REC_PKGS+=(openbox)
-    [ -f "${PREFIX:-/data/data/com.termux/files/usr}/lib/node_modules/playwright-core/index.mjs" ] || HUSH_NO_REC_PKGS+=(playwright)
     if [ ${#HUSH_X11_PKGS[@]} -gt 0 ] || [ ${#HUSH_NO_REC_PKGS[@]} -gt 0 ]; then
         pkg install -y x11-repo
         apt-get update -y
@@ -168,7 +167,6 @@ fi
 # Hush Termux Client & Android APK Vault/Proxy
 # ==============================================================================
 HUSH_SRC="$HOME/code/hush"
-HUSH_INSTALL_DIR="${PREFIX:-/data/data/com.termux/files/usr}/lib/hush"
 
 if [ ! -d "$HUSH_SRC" ] && command -v git >/dev/null 2>&1; then
     echo "==> Cloning hush..."
@@ -176,25 +174,9 @@ if [ ! -d "$HUSH_SRC" ] && command -v git >/dev/null 2>&1; then
 fi
 
 if [ -f "$HUSH_SRC/bin/hush" ]; then
-    echo "==> Installing hush CLI into $HUSH_INSTALL_DIR..."
-    HUSH_STAGE="${HUSH_INSTALL_DIR}.stage.$$"
-    HUSH_OLD="${HUSH_INSTALL_DIR}.old.$$"
-    rm -rf "$HUSH_STAGE" "$HUSH_OLD"
-    mkdir -p "$HUSH_STAGE"
-    cp "$HUSH_SRC/package.json" "$HUSH_STAGE/"
-    cp -r "$HUSH_SRC/bin" "$HUSH_SRC/src" "$HUSH_STAGE/"
-    chmod +x "$HUSH_STAGE/bin/hush"
-    if [ -e "$HUSH_INSTALL_DIR" ] || [ -L "$HUSH_INSTALL_DIR" ]; then
-        mv "$HUSH_INSTALL_DIR" "$HUSH_OLD"
-    fi
-    if mv "$HUSH_STAGE" "$HUSH_INSTALL_DIR"; then
-        rm -rf "$HUSH_OLD"
-    else
-        [ -e "$HUSH_OLD" ] && mv "$HUSH_OLD" "$HUSH_INSTALL_DIR" || true
-        rm -rf "$HUSH_STAGE"
-        exit 1
-    fi
-    link_config "$HUSH_INSTALL_DIR/bin/hush" "${PREFIX:-/data/data/com.termux/files/usr}/bin/hush"
+    echo "==> Linking hush CLI..."
+    chmod +x "$HUSH_SRC/bin/hush"
+    link_config "$HUSH_SRC/bin/hush" "${PREFIX:-/data/data/com.termux/files/usr}/bin/hush"
 
     if [ -x "$HUSH_SRC/scripts/build-apk.sh" ] \
         && [ -f "${ANDROID_JAR:-$HOME/android-sdk/platforms/android-34/android.jar}" ] \
