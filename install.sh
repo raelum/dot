@@ -123,9 +123,14 @@ if command -v npm >/dev/null 2>&1; then
     if command -v pi >/dev/null 2>&1 && command -v termux-fix-shebang >/dev/null 2>&1; then
         termux-fix-shebang "$(command -v pi)" 2>/dev/null || true
     fi
-    if command -v pi >/dev/null 2>&1 && ! pi list --no-approve 2>/dev/null | grep -Eq '^[[:space:]]+npm:pi-subagents([@[:space:]]|$)'; then
-        echo "==> Installing pi-subagents..."
-        pi install npm:pi-subagents || echo "    Warning: Failed to install pi-subagents."
+    if command -v pi >/dev/null 2>&1; then
+        pi_installed="$(pi list --no-approve 2>/dev/null || true)"
+        for pi_pkg in npm:pi-subagents npm:pi-schedule-prompt; do
+            if ! printf '%s\n' "$pi_installed" | grep -Eq "^[[:space:]]+${pi_pkg}([@[:space:]]|$)"; then
+                echo "==> Installing ${pi_pkg}..."
+                pi install "$pi_pkg" || echo "    Warning: Failed to install ${pi_pkg}."
+            fi
+        done
     fi
 fi
 

@@ -175,7 +175,8 @@ export default function (pi: ExtensionAPI) {
         }
 
         // Keep collapsed view to one line; only surface a 1-line error preview on failure
-        if (context.isError) {
+        const hasError = context.isError || Boolean((result.details as { error?: unknown } | undefined)?.error);
+        if (hasError) {
           const errLine = firstNonEmptyLine(extractText(result.content));
           if (errLine) {
             return wrapInBox(new TruncatedText(theme.fg("error", `  ${errLine}`), 0, 0), context, theme);
