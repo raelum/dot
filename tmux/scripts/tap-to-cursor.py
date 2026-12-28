@@ -10,26 +10,35 @@ import sys
 import time
 import unicodedata
 
-# Full-width horizontal rule used by TUI prompt boxes (e.g. agy)
-DIVIDER_RE = re.compile(r'^─{20,}$')
 # Standard shell prompt at start of line (e.g. "~/code $ ", "$ ", "> ", "❯ ")
 SHELL_PROMPT_RE = re.compile(r'^[^\s]*\s*[$%#❯>](?:\s|$)')
 
 def is_divider(line):
-    # Real TUI dividers start at column 0 (no leading prompt indentation)
-    return bool(DIVIDER_RE.match(line.rstrip()))
+    # Real TUI dividers start at col 0 with ── and end with ─
+    # (plain rules, Pi's scroll borders, or Pi's embedded status borders)
+    trimmed = line.rstrip()
+    if not (trimmed.startswith("──") and trimmed.endswith("─")):
+        return False
+    return trimmed.count("─") >= 10 or (
+        len(trimmed) >= 20 and trimmed.startswith("── ") and trimmed.rstrip("─").endswith(" ")
+    )
 
-def col_to_char_idx(line, target_col):
-    """Maps a terminal column coordinate to a character index (clamped to text end)."""
+def col_to_step(line, target_col):
+    """Maps a terminal column to a grapheme step count, plus total (steps, width) of stripped line."""
     trimmed = line.rstrip()
     col = 0
-    for idx, ch in enumerate(trimmed):
-        if col >= target_col:
-            return idx
-        if unicodedata.combining(ch):
+    steps = 0
+    target_step = None
+    for ch in trimmed:
+        if unicodedata.combining(ch) or unicodedata.category(ch) in ("Mn", "Me", "Cf"):
             continue
+        if target_step is None and col >= target_col:
+            target_step = steps
         col += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
-    return len(trimmed)
+        steps += 1
+    if target_step is None:
+        target_step = steps
+    return target_step, steps, col
 
 def detect_prompt_bounds(lines, cursor_y):
     """
@@ -45,7 +54,7 @@ def detect_prompt_bounds(lines, cursor_y):
         (y for y in range(cursor_y + 1, len(lines)) if is_divider(lines[y]) or "esc to cancel" in lines[y]),
         None,
     )
-    if top_div is not None and bot_div is not None and top_div + 1 <= cursor_y <= bot_div - 1:
+    if top_div is not None and bot_div is not None:
         return top_div + 1, bot_div - 1
 
     # 2. Fallback: standard shell prompt (bash/zsh)
@@ -72,9 +81,15 @@ def detect_prompt_bounds(lines, cursor_y):
 
 def horizontal_keys(tapped_line, actual_cursor_x, mouse_x):
     """Calculates horizontal Left/Right keys from actual_cursor_x to mouse_x."""
-    target_idx = col_to_char_idx(tapped_line, mouse_x)
-    cursor_idx = col_to_char_idx(tapped_line, actual_cursor_x)
-    delta_x = target_idx - cursor_idx
+    target_step, end_steps, line_width = col_to_step(tapped_line, mouse_x)
+    cursor_step, _, _ = col_to_step(tapped_line, actual_cursor_x)
+    # Account for trailing spaces stripped by capture-pane/rstrip when cursor sits past visible text
+    trailing = max(0, actual_cursor_x - line_width)
+    if trailing:
+        cursor_step = end_steps + trailing
+        if mouse_x > line_width:
+            target_step = end_steps + min(trailing, mouse_x - line_width)
+    delta_x = target_step - cursor_step
     return ["Right" if delta_x > 0 else "Left"] * abs(delta_x)
 
 def get_cursor_pos(pane_id):
@@ -122,15 +137,19 @@ def main():
         subprocess.run(["tmux", "send-keys", "-t", pane_id] + v_keys)
 
         # Wait briefly for the TUI to redraw on mouse_y and report its actual cursor_x
+        landed = False
         for _ in range(15):
             time.sleep(0.01)
             try:
                 cur_x, cur_y = get_cursor_pos(pane_id)
                 if cur_y == mouse_y:
                     cursor_x = cur_x
+                    landed = True
                     break
             except Exception:
                 break
+        if not landed:
+            sys.exit(0)
 
     # 2. Horizontal adjustment from the actual landed cursor_x
     h_keys = horizontal_keys(lines[mouse_y], cursor_x, mouse_x)
