@@ -61,7 +61,7 @@ link_config "$DOTFILES_DIR/pi/extensions/collapsed-tools.ts" "$HOME/.pi/agent/ex
 # Seed default Pi settings on fresh installs without clobbering runtime changes
 if [ ! -e "$HOME/.pi/agent/settings.json" ] && [ ! -L "$HOME/.pi/agent/settings.json" ]; then
     mkdir -p "$HOME/.pi/agent"
-    printf '{\n  "hideThinkingBlock": true\n}\n' > "$HOME/.pi/agent/settings.json"
+    printf '{\n  "hideThinkingBlock": true,\n  "tuiMode": "regular"\n}\n' > "$HOME/.pi/agent/settings.json"
 fi
 
 # 7. Global CLI Utilities
