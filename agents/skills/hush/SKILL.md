@@ -1,55 +1,49 @@
 ---
 name: hush
-description: Securely log into websites and fill credit cards in Chrome using hush without ever seeing real passwords or card numbers. Use whenever a browser task requires authentication or payment details.
+description: Securely log into websites, fill credit cards, and hand off live Chromium tabs in Termux:X11 using hush without seeing real secrets. Use for logins, payment forms, or manual X11 interaction.
 ---
 
-# Hush Browser, Manual Login & Surrogate Checkout Workflow
+# Hush Browser & Surrogate Swap
 
-Never ask the user to paste real passwords or credit card numbers into chat. Use `hush web` (Chromium on Termux:X11 with Playwright and a persistent profile at `~/.config/hush/chrome-profile`). `hush web open` runs **direct (no proxy) by default**; pass `--proxy` only when submitting surrogates through the `hush` Android app (`com.hush.vault`).
+Never ask for real passwords or card numbers in chat. All `hush` commands output JSON. Drive Termux:X11 Chromium with `hush web` (direct/no-proxy by default; cookies persist in `~/.config/hush/chrome-profile`, `hush web reset` wipes it, idle sessions auto-close after 10m).
 
-## Manual Login & CAPTCHA/2FA Handoff (Zero-CDP, Zero-Proxy)
+## 1. Saved Logins & Cards (`--proxy`)
 
-Whenever a site requires a login, CAPTCHA, or 2FA check — never try to solve or bypass it. Hand off directly to the user in **Termux:X11**:
+1. **Discover (no biometric prompt):**
+   ```bash
+   hush logins "<url>"   # check saved logins for a site (omit <url> to list all)
+   hush cards            # list saved card IDs, brands, and last4
+   ```
+   - If no saved login matches `<url>`, hand off via `hush web takeover "<url>"` immediately.
+2. **Unlock** (triggers biometric/PIN on phone; pass `--ttl <sec>` up to 600 if handing off via `takeover`, default 120s):
+   ```bash
+   hush login "<url>" [--user <username>]   # login lease for <url>
+   hush card <id> "<url>"                   # card lease scoped strictly to <url>
+   ```
+   - Tell the user to approve the biometric/PIN prompt on their phone. If it fails/denies/times out, stop and ask — never retry in a loop.
+3. **Open, fill & submit** (`web fill` clears existing text and pierces open shadow DOM):
+   ```bash
+   hush web open "<url>" --proxy && hush web snap
+   hush web fill '<selector>' '<surrogate>'
+   hush web click '<submit-selector>' && hush web snap
+   ```
+   - On anti-bot interstitials ("Verifying browser..."), wait ~2s and re-run `hush web snap`.
+   - **Always single-quote surrogates** (escape `'` as `'\''`) so bash never expands `$`/`&`/backticks.
+   - Use `hush web shot` to inspect visually, or `hush web takeover` if the user wants to review/submit manually.
+4. **Verify & clean up:**
+   ```bash
+   hush status   # confirm "swap" in audit; on "cse-detected" (client-side encryption), run: hush web close && hush web takeover "<url>"
+   hush revoke && hush web close
+   ```
+
+## 2. Manual X11 Handoff (`hush web takeover`)
+
+Use for CAPTCHAs, 2FA/passkeys, SSO, unsaved logins, or manual review/submit.
 
 ```bash
 hush web takeover [url]
 ```
 
-- Closes any CDP browser, launches plain Chromium (no `--remote-debugging-port`, no proxy) on Termux:X11 with the shared `~/.config/hush/chrome-profile`, opens the Termux:X11 app, and posts an ongoing notification with a **Done** button.
-- The user logs in directly with native touch/scroll and either closes Chromium (`×`) or taps **Done**; `hush web` automatically reopens with the saved cookies/session persisted.
-- If the user is already logged in from a previous session, `hush web open "<url>"` reuses `~/.config/hush/chrome-profile` directly.
-
-## Surrogate Checkout Workflow (Credit Cards)
-
-1. **Unlock the card entry first** (keeps `GET` and `POST` on one proxied connection):
-   ```bash
-   hush unlock <id> --host "<url-or-host>" --json
-   ```
-   - Prompts the user in the `hush` Android app via fingerprint or device PIN and, on first use for a new host, asks them to approve (`Allow once` / `Trust always` / `Deny`).
-   - Returns surrogates (`surrogates`) — never real card numbers or CVVs.
-   - If `hush unlock` fails (not paired, app service stopped, cancelled/denied, or timed out), stop immediately and ask the user — never retry in a loop.
-2. **Open the checkout page with `--proxy` and inspect forms:**
-   ```bash
-   hush web open "<url>" --proxy
-   hush web snap
-   ```
-3. **Fill and submit** the returned surrogates:
-   ```bash
-   hush web fill "<selector>" "<value>"
-   hush web click "<submit-selector>"
-   hush web snap
-   ```
-   - Use `hush web eval "<js>"` to extract structured data or `hush web shot` if visual inspection is needed.
-   - The `hush` Android app's TLS proxy swaps surrogates → real secrets on outbound HTTPS POST/PUT/PATCH to approved hosts and scrubs any echoed secrets from responses.
-4. **Verify via audit log:**
-   ```bash
-   hush status
-   ```
-   - Confirm `[swap]` occurred on the target host.
-   - If `[cse-detected]` appears (client-side JS encryption), hand off the checkout URL to the user's Android browser via `termux-open-url "<checkout-url>"`.
-5. **Clean up when done:**
-   ```bash
-   hush revoke <id>
-   hush web close
-   ```
-   - Chromium + Termux:X11 also auto-close after 10 minutes of inactivity. Use `hush web reset` to wipe saved browser cookies/profile.
+- Non-blocking: keeps any visible Termux:X11 Chromium tab untouched (form state + proxy/direct mode), brings Termux:X11 to the foreground, and exits immediately (pass `[url]` if no session is active).
+- If a `--proxy` session is rejected by a CAPTCHA/SSO check, run `hush web close && hush web takeover "<url>"` for a clean direct session.
+- End your turn and ask the user to reply when done; then continue with `hush web snap`.
