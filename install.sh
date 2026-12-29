@@ -69,6 +69,15 @@ fi
 link_config "$DOTFILES_DIR/bin/prep" "${PREFIX:-/data/data/com.termux/files/usr}/bin/prep"
 link_config "$DOTFILES_DIR/bin/clip" "${PREFIX:-/data/data/com.termux/files/usr}/bin/clip"
 
+# 8. Shared Android Sync Folder
+if [ -d /sdcard ]; then
+    if mkdir -p /sdcard/sync; then
+        link_config "/sdcard/sync" "$HOME/sync"
+    else
+        echo "    Warning: Failed to create /sdcard/sync (run termux-setup-storage first)."
+    fi
+fi
+
 # ==============================================================================
 # Tmux Plugins
 # ==============================================================================
@@ -133,6 +142,17 @@ if command -v npm >/dev/null 2>&1; then
             fi
         done
     fi
+fi
+
+# ==============================================================================
+# Rclone (Cloudflare R2 Sync)
+# ==============================================================================
+if command -v pkg >/dev/null 2>&1 && ! command -v rclone >/dev/null 2>&1; then
+    echo "==> Installing rclone..."
+    pkg install -y rclone || echo "    Warning: Failed to install rclone."
+fi
+if command -v rclone >/dev/null 2>&1 && [ ! -f "$HOME/.config/rclone/rclone.conf" ]; then
+    echo "    Note: Configure R2 remote in ~/.config/rclone/rclone.conf (remote: r2, bucket: sync)."
 fi
 
 # ==============================================================================
