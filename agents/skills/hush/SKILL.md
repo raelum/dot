@@ -38,12 +38,12 @@ Never ask for real passwords or card numbers in chat. All `hush` commands output
 
 ## 2. Manual X11 Handoff (`hush web takeover`)
 
-Use for CAPTCHAs, 2FA/passkeys, SSO, unsaved logins, or manual review/submit.
+Use for CAPTCHAs, 2FA/passkeys, SSO, unsaved logins, or manual review/submit. Always pass `--reason` explaining what to do, and repeatable `--selector` flags (primary target first) for each element the user should interact with — `hush` scrolls the first visible target into view and pipes viewport boxes + scale to `~/.config/hush/takeover-hook`.
 
 ```bash
-hush web takeover [url]
+hush web takeover [url] --reason "Solve CAPTCHA and click Submit" --selector '<captcha>' --selector '<submit>'
 ```
 
 - Non-blocking: keeps any visible Termux:X11 Chromium tab untouched (form state + proxy/direct mode), brings Termux:X11 to the foreground, and exits immediately (pass `[url]` if no session is active).
-- If a `--proxy` session is rejected by a CAPTCHA/SSO check, run `hush web close && hush web takeover "<url>"` for a clean direct session.
+- If a `--proxy` session is rejected by a CAPTCHA/SSO check, run `hush web close && hush web takeover "<url>" --reason "..."` for a clean direct session.
 - End your turn and ask the user to reply when done; then continue with `hush web snap`.
