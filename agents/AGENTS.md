@@ -15,9 +15,7 @@
 - If no remote exists when pushing, ask whether to create a private repo named after the folder
 
 ## Coding Workflow
-- Global backlog lives in `~/sync/todo.md` as flat bullets (`- <Project>: <summary, key files, proposed approach>`); remove an item once committed and pushed
-- When asked to "backlog" / "add to todo" / "save for later", append a self-contained bullet to `~/sync/todo.md` instead of implementing it
-- Present the next backlog item and its design decisions that need input, or suggest what to work on next if there is no backlog
+- Present the next backlog item from the `todo` skill and its design decisions that need input, or suggest what to work on next if there is no backlog
 - Use a subagent to prototype or benchmark in scratch space when tradeoffs are uncertain
 - Recommend whether to run a fuzz subagent before review, and wait for user approval before editing code
 - After implementing, run tests, run any approved fuzz subagent, and always run a fresh read-only review subagent for simplicity and correctness
