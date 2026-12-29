@@ -1,0 +1,83 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# One-way sync ~/sync -> Cloudflare R2 (r2:sync/files) with timestamped archive and >24h failure alert.
+
+export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+export HOME="${HOME:-/data/data/com.termux/files/home}"
+export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
+export PATH="$PREFIX/bin:$PATH"
+
+SRC="$HOME/sync"
+DST="r2:sync/files"
+ARCHIVE="r2:sync/archive/$(date +%F/%H%M%S)"
+CACHE_DIR="$HOME/.cache"
+LOG_FILE="$CACHE_DIR/sync-r2.log"
+LOCK_FILE="$CACHE_DIR/sync-r2.lock"
+OK_FILE="$CACHE_DIR/sync-r2.ok"
+FAIL_FILE="$CACHE_DIR/sync-r2.fail"
+STALE_SECS=86400
+
+mkdir -p "$CACHE_DIR"
+
+# Skip if another sync run is already in progress
+exec 9>"$LOCK_FILE"
+flock -n 9 || exit 0
+
+# Trim log if it grows past 512 KB
+if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE")" -gt 524288 ]; then
+  mv -f "$LOG_FILE" "$LOG_FILE.1"
+fi
+
+read_ts() {
+  [ -f "$1" ] || return 1
+  val=$(cat "$1" 2>/dev/null) || return 1
+  case "$val" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  printf '%s' "$val"
+}
+
+now=$(date +%s)
+
+# Guard against missing, unreadable, or empty /sdcard/sync (e.g. unmounted FUSE after reboot)
+if [ ! -d "$SRC" ] || [ -z "$(ls -A "$SRC" 2>/dev/null)" ]; then
+  echo "$(date -Iseconds) ERROR: $SRC missing, unreadable, or empty" >> "$LOG_FILE"
+  rc=1
+else
+  # Trailing slash follows ~/sync symlink; bound runtime under the 15m JobScheduler period
+  timeout -k 15 600 rclone sync "$SRC/" "$DST" \
+    --fast-list \
+    --contimeout 30s \
+    --timeout 60s \
+    --retries 2 \
+    --backup-dir "$ARCHIVE" \
+    --log-file "$LOG_FILE" \
+    --log-level NOTICE 2>> "$LOG_FILE"
+  rc=$?
+fi
+
+if [ "$rc" -eq 0 ]; then
+  printf '%s\n' "$now" > "$OK_FILE"
+  rm -f "$FAIL_FILE"
+  timeout 5 termux-notification-remove sync-r2 2>/dev/null || true
+  exit 0
+fi
+
+# Notify once sync has been failing for >24h since last valid success (or first failure)
+if since=$(read_ts "$OK_FILE"); then
+  :
+elif since=$(read_ts "$FAIL_FILE"); then
+  :
+else
+  printf '%s\n' "$now" > "$FAIL_FILE"
+  since="$now"
+fi
+
+if [ $((now - since)) -ge "$STALE_SECS" ]; then
+  timeout 5 termux-notification \
+    --id sync-r2 \
+    --alert-once \
+    --title "R2 Sync Failing" \
+    --content "No successful sync for >24h. Check ~/.cache/sync-r2.log" 2>/dev/null || true
+fi
+
+exit "$rc"

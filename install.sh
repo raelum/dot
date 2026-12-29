@@ -68,6 +68,7 @@ fi
 # 7. Global CLI Utilities
 link_config "$DOTFILES_DIR/bin/prep" "${PREFIX:-/data/data/com.termux/files/usr}/bin/prep"
 link_config "$DOTFILES_DIR/bin/clip" "${PREFIX:-/data/data/com.termux/files/usr}/bin/clip"
+link_config "$DOTFILES_DIR/bin/sync-r2" "${PREFIX:-/data/data/com.termux/files/usr}/bin/sync-r2"
 
 # 8. Shared Android Sync Folder
 if [ -d /sdcard ]; then
@@ -153,6 +154,15 @@ if command -v pkg >/dev/null 2>&1 && ! command -v rclone >/dev/null 2>&1; then
 fi
 if command -v rclone >/dev/null 2>&1 && [ ! -f "$HOME/.config/rclone/rclone.conf" ]; then
     echo "    Note: Configure R2 remote in ~/.config/rclone/rclone.conf (remote: r2, bucket: sync)."
+fi
+if command -v rclone >/dev/null 2>&1 \
+    && command -v termux-job-scheduler >/dev/null 2>&1 \
+    && [ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/sync-r2" ]; then
+    echo "==> Scheduling periodic R2 sync (every 15m, Wi-Fi only)..."
+    timeout 5 termux-job-scheduler --job-id 42 \
+        -s "${PREFIX:-/data/data/com.termux/files/usr}/bin/sync-r2" \
+        --period-ms 900000 --network unmetered --battery-not-low true --persisted true \
+        || echo "    Warning: Failed to register R2 sync job."
 fi
 
 # ==============================================================================
