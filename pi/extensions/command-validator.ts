@@ -2,22 +2,34 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type ExtensionAPI, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 // Resolve through symlinks so the shared Python validator is found from ~/.pi/agent/extensions/
 const EXTENSION_DIR = dirname(realpathSync(fileURLToPath(import.meta.url)));
 const VALIDATOR_SCRIPT = resolve(EXTENSION_DIR, "../../agents/scripts/command-validator.py");
 
-export default function (pi: ExtensionAPI) {
-  pi.on("tool_call", (event) => {
-    if (!isToolCallEventType("bash", event)) return;
+const SHELL_TOOLS = new Set(["bash", "powershell"]);
+const FILE_TOOLS = new Set(["read", "write", "edit", "grep", "find", "ls"]);
 
-    const payload = JSON.stringify({
-      toolCall: {
-        name: "run_command",
-        args: { CommandLine: event.input.command },
-      },
-    });
+export default function (pi: ExtensionAPI) {
+  pi.on("tool_call", (event, ctx) => {
+    let payload: string;
+
+    if (SHELL_TOOLS.has(event.toolName)) {
+      const cmd = (event.input as { command?: string }).command ?? "";
+      payload = JSON.stringify({
+        cwd: ctx.cwd,
+        toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      });
+    } else if (FILE_TOOLS.has(event.toolName)) {
+      const path = (event.input as { path?: string }).path ?? "";
+      payload = JSON.stringify({
+        cwd: ctx.cwd,
+        toolCall: { name: event.toolName, args: { Path: path } },
+      });
+    } else {
+      return;
+    }
 
     const result = spawnSync("python3", [VALIDATOR_SCRIPT], {
       input: payload,
