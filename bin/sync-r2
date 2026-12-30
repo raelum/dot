@@ -11,6 +11,7 @@ DST="r2:sync/files"
 ARCHIVE="r2:sync/archive/$(date +%F/%H%M%S)"
 CACHE_DIR="$HOME/.cache"
 LOG_FILE="$CACHE_DIR/sync-r2.log"
+RUN_LOG="$CACHE_DIR/sync-r2.run.log"
 LOCK_FILE="$CACHE_DIR/sync-r2.lock"
 OK_FILE="$CACHE_DIR/sync-r2.ok"
 FAIL_FILE="$CACHE_DIR/sync-r2.fail"
@@ -21,6 +22,8 @@ mkdir -p "$CACHE_DIR"
 # Skip if another sync run is already in progress
 exec 9>"$LOCK_FILE"
 flock -n 9 || exit 0
+trap 'rm -f "$RUN_LOG"' EXIT
+: > "$RUN_LOG"
 
 # Trim log if it grows past 512 KB
 if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE")" -gt 524288 ]; then
@@ -34,6 +37,32 @@ read_ts() {
     ''|*[!0-9]*) return 1 ;;
   esac
   printf '%s' "$val"
+}
+
+summarize_diff() {
+  # Match real uploads (excluding S3 backup-dir server-side copy/delete fallback) and archives
+  awk '
+    sub(/^[0-9/]+ [0-9:]+ INFO  : /, "") {
+      if (sub(/: (Multi-thread )?Copied \((Rcat, )?(new|replaced existing)\)( to: .*)?$/, "")) {
+        up++
+        if (n < 3) names[++n] = $0
+      } else if (sub(/: Moved into backup dir$/, "")) {
+        arch++
+        if (n < 3) names[++n] = $0
+      }
+    }
+    END {
+      total = up + arch
+      if (total == 0) exit
+      parts = ""
+      if (up > 0) parts = up " uploaded"
+      if (arch > 0) parts = (parts ? parts ", " : "") arch " archived"
+      list = ""
+      for (i = 1; i <= n; i++) list = (list ? list ", " : "") names[i]
+      if (total > n) list = list ", ..."
+      printf "%s: %s", parts, list
+    }
+  ' "$1"
 }
 
 now=$(date +%s)
@@ -50,8 +79,8 @@ else
     --timeout 60s \
     --retries 2 \
     --backup-dir "$ARCHIVE" \
-    --log-file "$LOG_FILE" \
-    --log-level NOTICE 2>> "$LOG_FILE"
+    --stats 0 \
+    --log-level INFO 2>> "$RUN_LOG"
   rc=$?
 fi
 
@@ -59,8 +88,19 @@ if [ "$rc" -eq 0 ]; then
   printf '%s\n' "$now" > "$OK_FILE"
   rm -f "$FAIL_FILE"
   timeout 5 termux-notification-remove sync-r2 2>/dev/null || true
+  summary=$(summarize_diff "$RUN_LOG")
+  if [ -n "$summary" ]; then
+    cat "$RUN_LOG" >> "$LOG_FILE"
+    timeout 5 termux-notification \
+      --id sync-r2-ok \
+      --priority low \
+      --title "R2 Synced" \
+      --content "$summary" 2>/dev/null || true
+  fi
   exit 0
 fi
+
+[ -s "$RUN_LOG" ] && cat "$RUN_LOG" >> "$LOG_FILE"
 
 # Notify once sync has been failing for >24h since last valid success (or first failure)
 if since=$(read_ts "$OK_FILE"); then
