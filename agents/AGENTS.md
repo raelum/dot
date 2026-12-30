@@ -10,6 +10,10 @@
 ## Code
 - Write intuitive code with concise inline comments
 
+## Testing
+- Discover unknown bugs on real, messy inputs first and flag unexpected outputs, using hand-written fuzzers to expand known bug classes
+- Test across all real usage scenarios, including boundaries and both sides of every condition
+
 ## Version Control
 - Use `jj` for version control
 - If no remote exists when pushing, ask whether to create a private repo named after the folder
