@@ -59,6 +59,7 @@ link_config "$DOTFILES_DIR/agents/skills" "$HOME/.pi/agent/skills"
 link_config "$DOTFILES_DIR/pi/APPEND_SYSTEM.md" "$HOME/.pi/agent/APPEND_SYSTEM.md"
 link_config "$DOTFILES_DIR/pi/extensions/command-validator.ts" "$HOME/.pi/agent/extensions/command-validator.ts"
 link_config "$DOTFILES_DIR/pi/extensions/collapsed-tools.ts" "$HOME/.pi/agent/extensions/collapsed-tools.ts"
+link_config "$DOTFILES_DIR/pi/extensions/tmux-session.ts" "$HOME/.pi/agent/extensions/tmux-session.ts"
 # Seed default Pi settings on fresh installs without clobbering runtime changes
 if [ ! -e "$HOME/.pi/agent/settings.json" ] && [ ! -L "$HOME/.pi/agent/settings.json" ]; then
     mkdir -p "$HOME/.pi/agent"

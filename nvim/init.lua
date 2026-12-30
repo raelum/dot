@@ -302,4 +302,74 @@ if vim.env.TODO_POPUP == "1" then
   vim.keymap.set("n", "q", "<cmd>wq<CR>", { silent = true, desc = "Save and quit todo popup" })
 end
 
+-- =============================================================================
+-- Tmux Resurrect Per-Pane Session Tracking
+-- Auto-saves open buffers/splits to ~/.local/state/nvim/tmux-sessions/ and tags
+-- the tmux pane with @nvim_session so tmux-resurrect reopens the exact session.
+-- =============================================================================
+if vim.env.TMUX_PANE and vim.env.TMUX_PANE ~= "" and vim.env.TODO_POPUP ~= "1" then
+  local pane_id = vim.env.TMUX_PANE
+  local session_dir = vim.fn.stdpath("state") .. "/tmux-sessions"
+  local session_file = session_dir .. "/pane_" .. pane_id:gsub("[^%w_-]", "") .. ".vim"
+  local last_tagged = nil
+  local save_pending = false
+
+  local function has_named_buffer()
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf)
+        and vim.bo[buf].buflisted
+        and vim.bo[buf].buftype == ""
+        and vim.api.nvim_buf_get_name(buf) ~= ""
+      then
+        return true
+      end
+    end
+    return false
+  end
+
+  local function set_pane_session(value, wait)
+    if value == last_tagged then return end
+    last_tagged = value
+    local args = value
+      and { "tmux", "set-option", "-p", "-t", pane_id, "@nvim_session", value }
+      or { "tmux", "set-option", "-pu", "-t", pane_id, "@nvim_session" }
+    local ok, job = pcall(vim.system, args)
+    if wait and ok and job then pcall(job.wait, job, 500) end
+  end
+
+  local function save_tmux_session()
+    if vim.g.SessionLoad or #vim.api.nvim_list_uis() == 0 or vim.o.diff then return end
+    if has_named_buffer() then
+      vim.fn.mkdir(session_dir, "p")
+      local ok = pcall(vim.cmd, "silent mksession! " .. vim.fn.fnameescape(session_file))
+      if ok then set_pane_session(session_file) end
+    else
+      set_pane_session(false)
+      pcall(os.remove, session_file)
+    end
+  end
+
+  -- Schedule saves so BufDelete sees the post-delete buffer list and bursts coalesce
+  local function schedule_tmux_session()
+    if save_pending or vim.g.SessionLoad then return end
+    save_pending = true
+    vim.schedule(function()
+      save_pending = false
+      save_tmux_session()
+    end)
+  end
+
+  local tmux_session_group = vim.api.nvim_create_augroup("TmuxResurrectSession", { clear = true })
+  vim.api.nvim_create_autocmd({ "BufWinEnter", "BufDelete", "WinClosed", "TabEnter", "FocusLost", "SessionLoadPost" }, {
+    group = tmux_session_group,
+    callback = schedule_tmux_session,
+  })
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = tmux_session_group,
+    callback = function()
+      set_pane_session(false, true)
+    end,
+  })
+end
+
 
