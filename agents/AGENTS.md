@@ -18,6 +18,7 @@
 - Present the next backlog item from the `todo` skill and its design decisions that need input, or suggest what to work on next if there is no backlog
 - Use a subagent to prototype or benchmark in scratch space when tradeoffs are uncertain
 - Recommend whether to run a fuzz subagent before review, and wait for user approval before editing code
+- Keep edit loops light: batch edits, run targeted debug tests, saving full test suites for final verification
 - After implementing, run tests, run any approved fuzz subagent, and always run a fresh read-only review subagent for simplicity and correctness
 - Apply review fixes and re-verify tests
 - Automatically commit and push with a single-line imperative message under 15 words, then repeat the workflow
