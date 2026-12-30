@@ -15,6 +15,7 @@ RUN_LOG="$CACHE_DIR/sync-r2.run.log"
 LOCK_FILE="$CACHE_DIR/sync-r2.lock"
 OK_FILE="$CACHE_DIR/sync-r2.ok"
 FAIL_FILE="$CACHE_DIR/sync-r2.fail"
+PENDING_FILE="$CACHE_DIR/sync-r2.pending"
 STALE_SECS=86400
 
 mkdir -p "$CACHE_DIR"
@@ -39,27 +40,41 @@ read_ts() {
   printf '%s' "$val"
 }
 
-summarize_diff() {
-  # Match real uploads (excluding S3 backup-dir server-side copy/delete fallback) and archives
+extract_diff() {
+  # Emit "up\t<path>" or "arch\t<path>" for real uploads (excluding S3 backup-dir fallback) and archives
   awk '
     sub(/^[0-9/]+ [0-9:]+ INFO  : /, "") {
       if (sub(/: (Multi-thread )?Copied \((Rcat, )?(new|replaced existing)\)( to: .*)?$/, "")) {
-        up++
-        if (n < 3) names[++n] = $0
+        printf "up\t%s\n", $0
       } else if (sub(/: Moved into backup dir$/, "")) {
-        arch++
-        if (n < 3) names[++n] = $0
+        printf "arch\t%s\n", $0
       }
     }
+  ' "$1"
+}
+
+format_pending() {
+  # Deduplicate accumulated unread changes by path (latest state wins) and format a concise summary
+  awk -F '\t' '
+    NF >= 2 && ($1 == "up" || $1 == "arch") {
+      path = substr($0, length($1) + 2)
+      if (path == "") next
+      if (!(path in state)) order[++count] = path
+      state[path] = $1
+    }
     END {
-      total = up + arch
-      if (total == 0) exit
+      if (count == 0) exit
+      up = 0; arch = 0; list = ""
+      for (i = 1; i <= count; i++) {
+        p = order[i]
+        if (state[p] == "up") up++
+        else arch++
+        if (i <= 3) list = (list ? list ", " : "") p
+      }
+      if (count > 3) list = list ", ..."
       parts = ""
       if (up > 0) parts = up " uploaded"
       if (arch > 0) parts = (parts ? parts ", " : "") arch " archived"
-      list = ""
-      for (i = 1; i <= n; i++) list = (list ? list ", " : "") names[i]
-      if (total > n) list = list ", ..."
       printf "%s: %s", parts, list
     }
   ' "$1"
@@ -88,14 +103,29 @@ if [ "$rc" -eq 0 ]; then
   printf '%s\n' "$now" > "$OK_FILE"
   rm -f "$FAIL_FILE"
   timeout 5 termux-notification-remove sync-r2 2>/dev/null || true
-  summary=$(summarize_diff "$RUN_LOG")
-  if [ -n "$summary" ]; then
+  diff_lines=$(extract_diff "$RUN_LOG")
+  if [ -n "$diff_lines" ]; then
     cat "$RUN_LOG" >> "$LOG_FILE"
-    timeout 5 termux-notification \
-      --id sync-r2-ok \
-      --priority low \
-      --title "R2 Synced" \
-      --content "$summary" 2>/dev/null || true
+    # Reset pending accumulator if it was left over from a previous boot
+    boot_id=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+    boot_hdr="boot:$boot_id"
+    prev_hdr=$(head -n 1 "$PENDING_FILE" 2>/dev/null || true)
+    if [ -z "$boot_id" ] || [ "$prev_hdr" != "$boot_hdr" ]; then
+      printf '%s\n' "$boot_hdr" > "$PENDING_FILE"
+    fi
+    printf '%s\n' "$diff_lines" >> "$PENDING_FILE"
+    summary=$(format_pending "$PENDING_FILE")
+    if [ -n "$summary" ]; then
+      clear_pending="$PREFIX/bin/rm -f '$PENDING_FILE'"
+      timeout 5 termux-notification \
+        --id sync-r2-ok \
+        --priority low \
+        --alert-once \
+        --title "R2 Synced" \
+        --content "$summary" \
+        --on-delete "$clear_pending" \
+        --action "$clear_pending" 2>/dev/null || true
+    fi
   fi
   exit 0
 fi
