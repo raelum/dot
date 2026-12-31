@@ -20,7 +20,7 @@
 
 ## Coding Workflow
 - Present the next backlog item from the `todo` skill and its design decisions that need input, or suggest what to work on next if there is no backlog
-- Before fixing bugs, use a fresh subagent to check each of them to see if the bug is a symptom of a deeper root cause, or if there are other similar bugs of the same class
+- Before fixing bugs, use a fresh read-only subagent to check each of them to see if the bug is a symptom of a deeper root cause, or if there are other similar bugs of the same class
 - Use a subagent to prototype or benchmark in scratch space when tradeoffs are uncertain
 - Recommend whether to run a fuzz subagent before review, and wait for user approval before editing code
 - Keep edit loops light: batch edits, run targeted debug tests, saving full test suites for final verification
