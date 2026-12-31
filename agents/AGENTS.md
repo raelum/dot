@@ -37,7 +37,9 @@
   - Fuzz verdict
 - If a prototype-eval loop is approved, run it until criteria pass, or check in if still unmet
 - Implement, evaluate against any agreed criteria, run tests and any approved fuzz subagent, and always run a fresh read-only review subagent for simplicity and correctness
-- Apply review fixes and re-verify tests, then automatically commit and push with a single-line imperative message under 15 words, then repeat the workflow
+- Have the original implementer subagent apply review fixes and re-verify tests
+- Automatically commit and push with a single-line imperative message under 15 words
+- Repeat the workflow
 
 ## Subagents
 - Keep subagents fresh and narrowly scoped for independent checks (audits, critiques, blind-doc tests) so they never inherit main-chat tunnel vision
