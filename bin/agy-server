@@ -1,0 +1,164 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Manage the shared local Antigravity CLI server (`agy server`) on Termux.
+set -euo pipefail
+umask 077
+
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+HOME="${HOME:-/data/data/com.termux/files/home}"
+TMPDIR="${TMPDIR:-$PREFIX/tmp}"
+case ":$PATH:" in
+  *":$PREFIX/bin:"*) ;;
+  *) PATH="${PATH:+$PATH:}$PREFIX/bin" ;;
+esac
+export PREFIX HOME TMPDIR PATH
+
+AGY_BIN="${AGY_BIN:-agy}"
+DAEMON_DIR="$HOME/.gemini/antigravity-cli/daemon"
+LOCK_FILE="$DAEMON_DIR/agy-server.lock"
+LOG_FILE="$DAEMON_DIR/agy-server-launcher.log"
+LOG_MAX_BYTES=524288
+
+usage() { echo "Usage: agy-server {start|stop|restart|status}"; }
+
+acquire_lock() {
+  mkdir -p "$DAEMON_DIR"
+  chmod 700 "$DAEMON_DIR"
+  exec 9>"$LOCK_FILE"
+  flock 9
+}
+
+get_status_output() { "$AGY_BIN" server status </dev/null 9>&- 2>/dev/null || true; }
+status_is_running() { printf '%s\n' "$1" | grep -Eq '^Status:[[:space:]]*running([[:space:]]|$)'; }
+status_is_inactive() { printf '%s\n' "$1" | grep -Eq '^Status:[[:space:]]*inactive([[:space:]]|$)'; }
+is_running() { status_is_running "$(get_status_output)"; }
+
+get_pid_from_status() {
+  awk '
+    /^PID:[[:space:]]*[1-9][0-9]*([[:space:]]|$)/ { print $2; exit }
+    match($0, /^Status:[[:space:]]*unreachable[[:space:]]+\(pid[[:space:]]+[1-9][0-9]*\)/) {
+      s = substr($0, RSTART, RLENGTH)
+      sub(/^.*\(pid[[:space:]]+/, "", s)
+      sub(/\)$/, "", s)
+      print s
+      exit
+    }
+  ' <<< "$1"
+}
+
+is_agy_server_pid() {
+  local pid="$1" bin_base
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  bin_base="$(basename "$AGY_BIN")"
+  tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | awk -v base="$bin_base" '
+    {
+      arg = $0
+      sub(/^.*\//, "", arg)
+      if (arg == "agy" || index(arg, "agy.") == 1 || arg == base || index(arg, base ".") == 1) has_bin = 1
+      if ($0 == "server") has_server = 1
+    }
+    END { exit !(has_bin && has_server) }
+  '
+}
+
+wait_for_exit() {
+  local pid="$1" ticks="$2" i
+  for ((i = 0; i < ticks; i++)); do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 0.2
+  done
+  ! kill -0 "$pid" 2>/dev/null
+}
+
+do_start() {
+  is_running && return 0
+
+  if [ -f "$LOG_FILE" ] && (( $(wc -c < "$LOG_FILE") > LOG_MAX_BYTES )); then
+    mv -f "$LOG_FILE" "${LOG_FILE}.1"
+  fi
+
+  local pid i
+  setsid "$AGY_BIN" server run </dev/null >>"$LOG_FILE" 2>&1 9>&- &
+  pid=$!
+
+  for ((i = 0; i < 75; i++)); do
+    is_running && return 0
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo "agy-server: server exited before becoming ready (see $LOG_FILE)" >&2
+      [ -f "$LOG_FILE" ] && tail -n 20 "$LOG_FILE" >&2 || true
+      return 1
+    fi
+    sleep 0.2
+  done
+
+  echo "agy-server: timed out waiting for server readiness (see $LOG_FILE)" >&2
+  [ -f "$LOG_FILE" ] && tail -n 20 "$LOG_FILE" >&2 || true
+  return 1
+}
+
+do_stop() {
+  local status_out pid stop_out stop_rc i
+  status_out="$(get_status_output)"
+  status_is_inactive "$status_out" && return 0
+
+  if printf '%s\n' "$status_out" | grep -Eq '^Mode:[[:space:]]*remote-control([[:space:]]|$)'; then
+    echo "agy-server: refusing to stop remote-control server" >&2
+    return 1
+  fi
+
+  pid="$(get_pid_from_status "$status_out")"
+  stop_rc=0
+  stop_out="$("$AGY_BIN" server stop </dev/null 9>&- 2>&1)" || stop_rc=$?
+  if [ "$stop_rc" -ne 0 ] && printf '%s\n' "$stop_out" | grep -qi 'remote-control'; then
+    printf '%s\n' "$stop_out" >&2
+    return 1
+  fi
+
+  if [ -n "$pid" ]; then
+    wait_for_exit "$pid" 25 && return 0
+    if ! is_agy_server_pid "$pid"; then
+      echo "agy-server: refusing to signal pid $pid (not an agy server process)" >&2
+      return 1
+    fi
+    kill -TERM "$pid" 2>/dev/null || true
+    wait_for_exit "$pid" 15 && return 0
+    echo "agy-server: server (pid $pid) did not exit after SIGTERM" >&2
+    return 1
+  fi
+
+  for ((i = 0; i < 25; i++)); do
+    status_is_inactive "$(get_status_output)" && return 0
+    sleep 0.2
+  done
+
+  echo "agy-server: server failed to stop${stop_out:+: $stop_out}" >&2
+  return 1
+}
+
+if [ "$#" -ne 1 ]; then
+  usage >&2
+  exit 2
+fi
+
+case "$1" in
+  -h|--help)
+    usage
+    exit 0
+    ;;
+  start|stop|restart|status) ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+if ! command -v "$AGY_BIN" >/dev/null 2>&1; then
+  echo "agy-server: '$AGY_BIN' not found in PATH" >&2
+  exit 1
+fi
+
+case "$1" in
+  start)   acquire_lock; do_start ;;
+  stop)    acquire_lock; do_stop ;;
+  restart) acquire_lock; do_stop; do_start ;;
+  status)  exec "$AGY_BIN" server status </dev/null ;;
+esac

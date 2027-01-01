@@ -71,6 +71,7 @@ fi
 link_config "$DOTFILES_DIR/bin/prep" "${PREFIX:-/data/data/com.termux/files/usr}/bin/prep"
 link_config "$DOTFILES_DIR/bin/clip" "${PREFIX:-/data/data/com.termux/files/usr}/bin/clip"
 link_config "$DOTFILES_DIR/bin/sync-r2" "${PREFIX:-/data/data/com.termux/files/usr}/bin/sync-r2"
+link_config "$DOTFILES_DIR/bin/agy-server" "${PREFIX:-/data/data/com.termux/files/usr}/bin/agy-server"
 
 # 8. Shared Android Sync Folder
 if [ -d /sdcard ]; then
