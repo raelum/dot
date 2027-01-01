@@ -53,6 +53,58 @@ link_config "$DOTFILES_DIR/antigravity/hooks.json" "$HOME/.gemini/config/hooks.j
 if [ -L "$HOME/.gemini/config/mcp_config.json" ] && [ ! -e "$HOME/.gemini/config/mcp_config.json" ]; then
     rm -f "$HOME/.gemini/config/mcp_config.json"
 fi
+# Enable shared-server mode in Antigravity CLI settings without clobbering existing keys
+if command -v python3 >/dev/null 2>&1; then
+    python3 - "$HOME/.gemini/antigravity-cli/settings.json" <<'PY' || echo "    Warning: Failed to update Antigravity settings.json." >&2
+import contextlib
+import json
+import os
+import sys
+import tempfile
+
+path = sys.argv[1]
+cfg_dir = os.path.dirname(path)
+os.umask(0o077)
+
+
+def skip(reason):
+    print(f"    Warning: Skipping {path} ({reason}); refusing to overwrite.", file=sys.stderr)
+    sys.exit(0)
+
+
+if os.path.islink(path):
+    skip("is a symlink")
+
+data = {}
+if os.path.exists(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        skip(exc)
+    if not isinstance(data, dict):
+        skip(f"expected JSON object, got {type(data).__name__}")
+    if data.get("sharedServer") == "attach":
+        sys.exit(0)
+
+os.makedirs(cfg_dir, mode=0o700, exist_ok=True)
+data["sharedServer"] = "attach"
+fd, tmp_path = tempfile.mkstemp(dir=cfg_dir, prefix=".settings.json.", suffix=".tmp")
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
+except BaseException:
+    with contextlib.suppress(OSError):
+        os.unlink(tmp_path)
+    raise
+
+print(f"    Enabled sharedServer=attach in {path}")
+PY
+fi
 
 # 6. Pi Configuration & Skills
 link_config "$DOTFILES_DIR/agents/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"

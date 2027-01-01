@@ -29,12 +29,17 @@ jellyfin-url() {
     echo "========================================="
 }
 
-# Update max phantom processes via rish and attach to tmux on startup
+# Update max phantom processes via rish, start agy-server, and attach to tmux on startup
 if [[ -z $TMUX && $- == *i* ]]; then
     if ! rish -c 'device_config put activity_manager max_phantom_processes 2147483647' >/dev/null 2>&1; then
         echo -e "\033[1;31m[!] Shizuku is not running; aborting tmux to protect background processes.\033[0m"
         echo -e "\033[0;33m    Start Shizuku, then run 'exec bash' to retry.\033[0m"
         return 1 2>/dev/null || true
+    fi
+    if command -v agy-server >/dev/null 2>&1 && command -v agy >/dev/null 2>&1; then
+        if ! timeout 20 agy-server start </dev/null >/dev/null 2>&1; then
+            echo -e "\033[0;33m[!] Failed to start agy-server; continuing to tmux (run 'agy-server status' to inspect).\033[0m" >&2
+        fi
     fi
     tmux new-session -A
 fi
