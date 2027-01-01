@@ -36,8 +36,9 @@ link_config "$DOTFILES_DIR/tmux/scripts" "$HOME/.tmux/scripts"
 # 2. Neovim
 link_config "$DOTFILES_DIR/nvim" "$HOME/.config/nvim"
 
-# 3. Bashrc
+# 3. Bashrc & Ripgrep
 link_config "$DOTFILES_DIR/bash/.bashrc" "$HOME/.bashrc"
+link_config "$DOTFILES_DIR/ripgrep/.ripgreprc" "$HOME/.ripgreprc"
 
 # 4. Termux Properties
 link_config "$DOTFILES_DIR/termux/termux.properties" "$HOME/.termux/termux.properties"
@@ -215,6 +216,21 @@ if [ -f "$HUSH_SRC/bin/hush" ]; then
         echo "==> Building and installing hush Android APK..."
         "$HUSH_SRC/scripts/build-apk.sh" --install || echo "    Warning: APK build/install skipped."
     fi
+fi
+
+# ==============================================================================
+# Desk Virtual-Monorepo CLI
+# ==============================================================================
+DESK_SRC="$HOME/code/desk"
+
+if [ ! -d "$DESK_SRC" ] && command -v git >/dev/null 2>&1; then
+    echo "==> Cloning desk..."
+    git clone https://github.com/raelum/desk.git "$DESK_SRC" || echo "    Warning: Failed to clone desk."
+fi
+
+if [ -x "$DESK_SRC/install.sh" ] && command -v pika >/dev/null 2>&1; then
+    echo "==> Building and installing desk CLI..."
+    "$DESK_SRC/install.sh" "${PREFIX:-/data/data/com.termux/files/usr}/bin/desk" || echo "    Warning: desk build/install skipped."
 fi
 
 echo "==> All dotfiles installed successfully!"

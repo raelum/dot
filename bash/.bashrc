@@ -1,6 +1,20 @@
 # Jellyfin requires dotnet
 export DOTNET_ROOT="/data/data/com.termux/files/usr/lib/dotnet"
 
+# Android SDK (lets Gradle build inside desk checkouts without local.properties)
+export ANDROID_HOME="$HOME/android-sdk"
+
+# Ripgrep config (follows read-only symlinked repos from a desk root)
+if [ -f "$HOME/.ripgreprc" ]; then
+    export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
+fi
+
+# Desk virtual-monorepo state (synced to R2) and interactive shell wrapper
+export DESK_META_DIR="$HOME/sync/desk"
+if [[ $- == *i* ]] && type -P desk >/dev/null 2>&1; then
+    eval "$(command desk init bash)"
+fi
+
 # Print url to local jellyfin server
 jellyfin-url() {
     local ip
