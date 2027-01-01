@@ -219,6 +219,44 @@ if [ -f "$HUSH_SRC/bin/hush" ]; then
 fi
 
 # ==============================================================================
+# Ripgrep 15.2.0 (workaround for 16.0.0 --follow regression: BurntSushi/ripgrep#3655)
+# ==============================================================================
+RG_PIN_VERSION="15.2.0"
+RG_PIN_SHA256="800b1e7206afe799dfb5a6901f23147cfaabe0e52210538100f61e86e1740915"
+RG_BIN="${PREFIX:-/data/data/com.termux/files/usr}/bin/rg"
+
+if [ "$(uname -m)" = "aarch64" ] \
+    && [ "$("$RG_BIN" --version 2>/dev/null | awk 'NR==1 {print $2}')" != "$RG_PIN_VERSION" ] \
+    && command -v curl >/dev/null 2>&1 \
+    && command -v tar >/dev/null 2>&1 \
+    && command -v sha256sum >/dev/null 2>&1; then
+    echo "==> Installing ripgrep ${RG_PIN_VERSION} (static aarch64-musl)..."
+    (
+        RG_TMP="$(mktemp -d)"
+        RG_STAGE="${RG_BIN}.tmp.$$"
+        trap 'rm -rf "$RG_TMP" "$RG_STAGE"' EXIT
+        RG_TAR="ripgrep-${RG_PIN_VERSION}-aarch64-unknown-linux-musl.tar.gz"
+        RG_EXTRACTED="$RG_TMP/ripgrep-${RG_PIN_VERSION}-aarch64-unknown-linux-musl/rg"
+        if curl -fsSL "https://github.com/BurntSushi/ripgrep/releases/download/${RG_PIN_VERSION}/${RG_TAR}" -o "$RG_TMP/$RG_TAR" \
+            && printf '%s  %s\n' "$RG_PIN_SHA256" "$RG_TMP/$RG_TAR" | sha256sum -c - >/dev/null 2>&1 \
+            && tar -xzf "$RG_TMP/$RG_TAR" -C "$RG_TMP" \
+            && "$RG_EXTRACTED" --version >/dev/null 2>&1; then
+            if command -v pkg >/dev/null 2>&1 \
+                && command -v dpkg-query >/dev/null 2>&1 \
+                && dpkg-query -W -f='${Status}\n' ripgrep 2>/dev/null | grep -q 'install ok installed'; then
+                pkg uninstall -y ripgrep || echo "    Warning: Failed to uninstall Termux ripgrep package."
+            fi
+            mkdir -p "$(dirname "$RG_BIN")"
+            cp "$RG_EXTRACTED" "$RG_STAGE"
+            chmod 755 "$RG_STAGE"
+            mv -f "$RG_STAGE" "$RG_BIN"
+        else
+            echo "    Warning: Failed to download/verify ripgrep ${RG_PIN_VERSION}."
+        fi
+    )
+fi
+
+# ==============================================================================
 # Desk Virtual-Monorepo CLI
 # ==============================================================================
 DESK_SRC="$HOME/code/desk"
