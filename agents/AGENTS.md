@@ -30,7 +30,7 @@
   - Should commits be split further?
   - Is each commit ambiguous enough to need a prototype-eval loop? What are the criteria and max iterations?
   - Is each commit complex enough to need fuzzing to ensure no edge cases are missed?
-- Present the vetted plan concisely with a heading per commit and the following subheadings, then wait for user approval:
+- Present the vetted plan with a heading per commit. Each commit should have the following sub-sections (bold text heading on its own line), then wait for user approval:
   - Commit goal
   - Decisions needing input (only genuine tradeoffs, with a recommended default)
   - Prototype verdict
