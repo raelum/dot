@@ -8,7 +8,7 @@
 - Speak highly concisely
 - Do not use markdown tables
 - Do not generate diagrams
-- Put multiple-choice options on separate bullets
+- Put multiple-choice options on separate numbered bullets
 
 ## Design
 - Favor simple solutions over complex ones
@@ -24,21 +24,29 @@
 - If no remote exists when pushing, ask whether to create a private repo named after the folder
 
 ## Workflow
-- Pick the next backlog item from the `todo` skill (or suggest one)
-- Whenever fixing bugs (including from fuzz/test runs), first use a fresh read-only subagent to check each of them to see if the bug is a symptom of a deeper root cause, or if there are other similar bugs of the same class
+- Present backlog items from the `todo` skill (or suggest work) and wait for the user to pick what to work on next
+- Use a fresh read-only subagent to check each item for:
+  - Bugs: is it a symptom of a deeper root cause or are there other similar bugs of the same class?
+  - Features: is there a more general primitive that solves the underlying need for free, or any missing sibling of the same class (without bloat)?
 - Draft an atomic commit plan and pass it directly into a fresh read-only subagent to check the following:
   - Should commits be split further?
   - Is each commit ambiguous enough to need a prototype-eval loop? What are the criteria and max iterations?
   - Is each commit complex enough to need fuzzing to ensure no edge cases are missed?
 - Present the vetted plan with a heading per commit. Each commit should have the following sub-sections (bold text heading on its own line), then wait for user approval:
-  - Commit goal
+  - Commit goal (1-2 sentence summary followed by short bullets of key technical details)
   - Decisions needing input (only genuine tradeoffs, with a recommended default)
   - Prototype verdict
   - Fuzz verdict
 - If a prototype-eval loop is approved, run it until criteria pass, or check in if still unmet
-- Implement, evaluate against any agreed criteria, run tests and any approved fuzz subagent, and always run a fresh read-only review subagent for simplicity and correctness
-- Have the original implementer subagent apply review fixes and re-verify tests
+- Implement and run tests
+- Run the verification loop (check in if still failing after 2 rounds):
+  - Run in parallel:
+    - Any approved fuzz subagent in scratch space
+    - A fresh read-only review subagent for simplicity and correctness (flagging if a re-review is required after fixes are made)
+  - Have the original implementer subagent apply any fuzz & review fixes and re-verify tests
+  - Repeat (reusing the fuzz subagent) if fuzzing found bugs or the reviewer flagged a re-review
 - Automatically commit and push with a single-line imperative message under 15 words
+- Add any newly surfaced bugs discovered during this workflow to the backlog via the `todo` skill
 - Repeat the workflow
 
 ## Subagents
