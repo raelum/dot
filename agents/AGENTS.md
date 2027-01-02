@@ -44,4 +44,3 @@
 ## Subagents
 - Keep subagents fresh and narrowly scoped for independent checks (audits, critiques, blind-doc tests) so they never inherit main-chat tunnel vision
 - Split independent tasks cleanly so they can run in parallel without colliding
-- While a subagent is running, use a timer to give the user a status update on what it's doing every 5 minutes
